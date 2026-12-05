@@ -211,6 +211,52 @@ class TeamProfileTest extends TestCase
 
     }
 
+    public function test_team_player_stats_count_both_sides_and_keep_players_without_confirmed_frames(): void
+    {
+        $section = Section::factory()->create();
+        $otherSection = Section::factory()->for($section->season)->create();
+        $team = Team::factory()->create();
+        $player = User::factory()->for($team)->create();
+        $draftOnlyPlayer = User::factory()->for($team)->create();
+
+        $result = Result::factory()->for($section)->create();
+        $otherResult = Result::factory()->for($otherSection, 'section')->create();
+        $draft = Result::factory()->for($section)->create(['is_confirmed' => false]);
+
+        $result->frames()->create([
+            'home_player_id' => $player->id,
+            'home_score' => 1,
+            'away_score' => 0,
+        ]);
+        $result->frames()->create([
+            'home_score' => 1,
+            'away_player_id' => $player->id,
+            'away_score' => 0,
+        ]);
+        $otherResult->frames()->create([
+            'home_score' => 0,
+            'away_player_id' => $player->id,
+            'away_score' => 1,
+        ]);
+        $draft->frames()->create([
+            'home_player_id' => $draftOnlyPlayer->id,
+            'home_score' => 1,
+            'away_score' => 0,
+        ]);
+
+        $stats = static function (User $player): array {
+            return [(int) $player->frames_played, (int) $player->frames_won, (int) $player->frames_lost];
+        };
+
+        $sectionPlayers = (new GetTeamPlayers($team, $section))()->keyBy('id');
+        $allSectionPlayers = (new GetTeamPlayers($team, null))()->keyBy('id');
+
+        $this->assertSame([2, 1, 1], $stats($sectionPlayers[$player->id]));
+        $this->assertSame([3, 2, 1], $stats($allSectionPlayers[$player->id]));
+        $this->assertSame([0, 0, 0], $stats($sectionPlayers[$draftOnlyPlayer->id]));
+        $this->assertTrue($sectionPlayers[$player->id]->relationLoaded('media'));
+    }
+
     public function test_public_team_players_section_shows_all_players_without_pagination(): void
     {
         $season = Season::factory()->create(['is_open' => true]);

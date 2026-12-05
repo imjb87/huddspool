@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Navigation\NavigationDataProvider;
 use App\KnockoutType;
 use App\Models\Knockout;
 use App\Models\Page;
@@ -13,6 +14,7 @@ use App\Models\User;
 use App\Notifications\LeagueResultSubmittedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class NavigationAndSearchUiTest extends TestCase
@@ -24,6 +26,36 @@ class NavigationAndSearchUiTest extends TestCase
         parent::setUp();
 
         Cache::flush();
+    }
+
+    public function test_warm_navigation_cache_does_not_query_the_database(): void
+    {
+        $season = Season::factory()->create(['is_open' => false]);
+
+        $loadNavigation = static function (): array {
+            $provider = new NavigationDataProvider;
+
+            return [
+                $provider->pastSeasons()->pluck('id')->all(),
+                $provider->historySeasonGroups()->pluck('season.id')->all(),
+                $provider->navigationRulesets()->all(),
+                $provider->activeKnockouts()->all(),
+            ];
+        };
+
+        $expected = $loadNavigation();
+        $this->assertSame([$season->id], $expected[0]);
+        $this->assertSame([$season->id], $expected[1]);
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+
+        try {
+            $this->assertSame($expected, $loadNavigation());
+            $this->assertSame([], DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+        }
     }
 
     public function test_home_page_renders_header_and_search_with_tailwind_four_safe_markup(): void
