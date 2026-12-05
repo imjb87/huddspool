@@ -3,11 +3,14 @@
 namespace App\Filament\Resources\FixtureResource\Pages;
 
 use App\Filament\Resources\FixtureResource;
+use App\Models\Fixture;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Schemas\Components\Section;
+use Illuminate\Support\Facades\DB;
 
 class EditFixture extends EditRecord
 {
@@ -22,7 +25,7 @@ class EditFixture extends EditRecord
                 ->modalHeading('Result & Frames')
                 ->modalSubmitActionLabel(fn () => $this->record->result ? 'Update Result' : 'Save Result')
                 ->form([
-                    \Filament\Schemas\Components\Section::make('Result Totals')
+                    Section::make('Result Totals')
                         ->columnSpanFull()
                         ->columns(2)
                         ->schema([
@@ -39,7 +42,7 @@ class EditFixture extends EditRecord
                                 ->required(),
                         ]),
 
-                    \Filament\Schemas\Components\Section::make('Frames')
+                    Section::make('Frames')
                         ->columnSpanFull()
                         ->schema([
                             Forms\Components\Repeater::make('frames')
@@ -99,75 +102,64 @@ class EditFixture extends EditRecord
                     return [
                         'home_score' => $result->home_score,
                         'away_score' => $result->away_score,
-                        'frames' => $result->frames
+                        'frames' => $result->frames()->orderBy('id')->get()
                             ->map(fn ($f) => [
-                                'home_player_id' => $f->home_player_id,
+                                'home_player_id' => $f->home_player_id ?? 0,
                                 'home_score' => $f->home_score,
                                 'away_score' => $f->away_score,
-                                'away_player_id' => $f->away_player_id,
+                                'away_player_id' => $f->away_player_id ?? 0,
                             ])
                             ->values()
                             ->all(),
                     ];
                 })
-                ->action(function (array $data) {
-                    $existing = $this->record->result;
+                ->action(function (array $data): void {
+                    $updated = DB::transaction(function () use ($data): bool {
+                        $fixture = Fixture::query()
+                            ->whereKey($this->record->getKey())
+                            ->lockForUpdate()
+                            ->firstOrFail();
 
-                    if ($existing) {
-                        // Update existing result
-                        $existing->update([
+                        $result = $fixture->result()->first();
+                        $updated = $result !== null;
+                        $attributes = [
                             'home_score' => $data['home_score'],
                             'away_score' => $data['away_score'],
                             'submitted_by' => auth()->id(),
                             'submitted_at' => now(),
                             'is_confirmed' => true,
-                        ]);
+                        ];
 
-                        // Nuke & repopulate frames (simple + reliable)
-                        $existing->frames()->delete();
+                        if ($result) {
+                            $result->update($attributes);
+                            $result->frames()->delete();
+                        } else {
+                            $result = $fixture->result()->create($attributes + [
+                                'home_team_id' => $fixture->home_team_id,
+                                'away_team_id' => $fixture->away_team_id,
+                                'section_id' => $fixture->section_id,
+                                'home_team_name' => $fixture->homeTeam->name,
+                                'away_team_name' => $fixture->awayTeam->name,
+                                'is_overridden' => false,
+                            ]);
+                        }
+
                         foreach ($data['frames'] ?? [] as $frame) {
-                            $existing->frames()->create([
-                                'home_player_id' => $frame['home_player_id'],
-                                'away_player_id' => $frame['away_player_id'],
+                            $result->frames()->create([
+                                'home_player_id' => (int) ($frame['home_player_id'] ?? 0) ?: null,
+                                'away_player_id' => (int) ($frame['away_player_id'] ?? 0) ?: null,
                                 'home_score' => $frame['home_score'],
                                 'away_score' => $frame['away_score'],
                             ]);
                         }
 
-                        Notification::make()
-                            ->title('Result & frames updated')
-                            ->success()
-                            ->send();
+                        return $updated;
+                    });
 
-                        return;
-                    }
-
-                    // Create new result
-                    $result = $this->record->result()->create([
-                        'home_score' => $data['home_score'],
-                        'away_score' => $data['away_score'],
-                        'home_team_id' => $this->record->home_team_id,
-                        'away_team_id' => $this->record->away_team_id,
-                        'section_id' => $this->record->section_id,
-                        'home_team_name' => $this->record->homeTeam->name,
-                        'away_team_name' => $this->record->awayTeam->name,
-                        'submitted_by' => auth()->id(),
-                        'submitted_at' => now(),
-                        'is_confirmed' => true,
-                        'is_overridden' => false,
-                    ]);
-
-                    foreach ($data['frames'] ?? [] as $frame) {
-                        $result->frames()->create([
-                            'home_player_id' => $frame['home_player_id'],
-                            'away_player_id' => $frame['away_player_id'],
-                            'home_score' => $frame['home_score'],
-                            'away_score' => $frame['away_score'],
-                        ]);
-                    }
+                    $this->record->unsetRelation('result');
 
                     Notification::make()
-                        ->title('Result & frames saved')
+                        ->title($updated ? 'Result & frames updated' : 'Result & frames saved')
                         ->success()
                         ->send();
                 })
