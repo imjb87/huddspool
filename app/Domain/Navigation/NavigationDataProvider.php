@@ -17,15 +17,17 @@ class NavigationDataProvider
 
     private const ACTIVE_KNOCKOUTS_CACHE_KEY = 'nav:active-knockouts:v2';
 
+    private const PAST_SEASONS_CACHE_KEY = 'nav:past-seasons';
+
     private const HISTORY_SEASON_GROUPS_CACHE_KEY = 'nav:history-season-groups:v1';
 
-    protected function rulesets(): Collection|array
+    protected function rulesets(): ?Collection
     {
-        if (! Schema::hasTable('rulesets')) {
-            return [];
-        }
+        return Cache::remember(self::RULESETS_CACHE_KEY, now()->addMinutes(10), function (): ?Collection {
+            if (! Schema::hasTable('rulesets')) {
+                return null;
+            }
 
-        return Cache::remember(self::RULESETS_CACHE_KEY, now()->addMinutes(10), function () {
             return Ruleset::query()
                 ->whereHas('sections', fn ($query) => $query
                     ->whereNotNull('slug')
@@ -44,11 +46,11 @@ class NavigationDataProvider
 
     public function pastSeasons(): Collection|array
     {
-        if (! Schema::hasTable('seasons')) {
-            return [];
-        }
+        return Cache::remember(self::PAST_SEASONS_CACHE_KEY, now()->addMinutes(10), function (): ?Collection {
+            if (! Schema::hasTable('seasons')) {
+                return null;
+            }
 
-        return Cache::remember('nav:past-seasons', now()->addMinutes(10), function () {
             return Season::query()
                 ->where('is_open', false)
                 ->with([
@@ -57,16 +59,16 @@ class NavigationDataProvider
                 ])
                 ->orderByDesc('id')
                 ->get();
-        });
+        }) ?? [];
     }
 
     public function activeKnockouts(): Collection
     {
-        if (! Schema::hasTable('knockouts')) {
-            return collect();
-        }
+        return Cache::remember(self::ACTIVE_KNOCKOUTS_CACHE_KEY, now()->addMinutes(10), function (): ?Collection {
+            if (! Schema::hasTable('knockouts')) {
+                return null;
+            }
 
-        return Cache::remember(self::ACTIVE_KNOCKOUTS_CACHE_KEY, now()->addMinutes(10), function () {
             return Knockout::query()
                 ->whereNotNull('slug')
                 ->where('slug', '!=', '')
@@ -74,13 +76,19 @@ class NavigationDataProvider
                 ->orderByDesc('season_id')
                 ->orderBy('name')
                 ->get(['id', 'name', 'slug']);
-        });
+        }) ?? collect();
     }
 
     public function navigationRulesets(): Collection
     {
-        return Cache::remember(self::NAVIGATION_RULESETS_CACHE_KEY, now()->addMinutes(10), function () {
-            return collect($this->rulesets())
+        return Cache::remember(self::NAVIGATION_RULESETS_CACHE_KEY, now()->addMinutes(10), function (): ?Collection {
+            $rulesets = $this->rulesets();
+
+            if ($rulesets === null) {
+                return null;
+            }
+
+            return $rulesets
                 ->map(function (Ruleset $ruleset): array {
                     return [
                         'id' => $ruleset->id,
@@ -93,23 +101,25 @@ class NavigationDataProvider
                 })
                 ->filter(fn (array $item) => $item['sections']->isNotEmpty())
                 ->values();
-        });
+        }) ?? collect();
     }
 
     public function historySeasonGroups(): Collection
     {
-        if (! Schema::hasTable('seasons')) {
-            return collect();
-        }
-
         $historyRulesetOrder = [
             'international-rules' => 0,
             'blackball-rules' => 1,
             'epa-rules' => 2,
         ];
 
-        return Cache::remember(self::HISTORY_SEASON_GROUPS_CACHE_KEY, now()->addMinutes(10), function () use ($historyRulesetOrder) {
-            return collect($this->pastSeasons())
+        return Cache::remember(self::HISTORY_SEASON_GROUPS_CACHE_KEY, now()->addMinutes(10), function () use ($historyRulesetOrder): ?Collection {
+            $seasons = $this->pastSeasons();
+
+            if (is_array($seasons)) {
+                return null;
+            }
+
+            return $seasons
                 ->filter(fn ($season) => $season?->hasConcluded())
                 ->values()
                 ->map(function ($season) use ($historyRulesetOrder): array {
@@ -138,6 +148,6 @@ class NavigationDataProvider
                             ->values(),
                     ];
                 });
-        });
+        }) ?? collect();
     }
 }
