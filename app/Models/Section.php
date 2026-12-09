@@ -154,128 +154,136 @@ class Section extends Model
                     ->confirmed()
                     ->get();
 
-            $teamExpulsions = $this->relationLoaded('season') && $this->season?->relationLoaded('expulsions')
-                ? $this->season->expulsions
-                    ->where('expellable_type', Team::class)
-                    ->groupBy('expellable_id')
-                : Expulsion::query()
-                    ->where('season_id', $this->season_id)
-                    ->where('expellable_type', Team::class)
-                    ->get()
-                    ->groupBy('expellable_id');
+            return $this->calculateStandings($results);
+        });
+    }
 
-            $teamStats = [];
+    /**
+     * Calculate standings for an explicit set of results without reading or writing the official cache.
+     */
+    public function calculateStandings(Collection $results): Collection
+    {
+        $teamExpulsions = $this->relationLoaded('season') && $this->season?->relationLoaded('expulsions')
+            ? $this->season->expulsions
+                ->where('expellable_type', Team::class)
+                ->groupBy('expellable_id')
+            : Expulsion::query()
+                ->where('season_id', $this->season_id)
+                ->where('expellable_type', Team::class)
+                ->get()
+                ->groupBy('expellable_id');
 
-            foreach ($results as $result) {
-                $homeTeamId = $result->home_team_id;
-                $awayTeamId = $result->away_team_id;
+        $teamStats = [];
 
-                $teamStats[$homeTeamId] ??= [
-                    'played' => 0,
-                    'wins' => 0,
-                    'draws' => 0,
-                    'losses' => 0,
-                    'points' => 0,
-                    'latest_result_id' => null,
-                    'archived_name' => null,
-                ];
+        foreach ($results as $result) {
+            $homeTeamId = $result->home_team_id;
+            $awayTeamId = $result->away_team_id;
 
-                $teamStats[$awayTeamId] ??= [
-                    'played' => 0,
-                    'wins' => 0,
-                    'draws' => 0,
-                    'losses' => 0,
-                    'points' => 0,
-                    'latest_result_id' => null,
-                    'archived_name' => null,
-                ];
+            $teamStats[$homeTeamId] ??= [
+                'played' => 0,
+                'wins' => 0,
+                'draws' => 0,
+                'losses' => 0,
+                'points' => 0,
+                'latest_result_id' => null,
+                'archived_name' => null,
+            ];
 
-                $teamStats[$homeTeamId]['played']++;
-                $teamStats[$awayTeamId]['played']++;
+            $teamStats[$awayTeamId] ??= [
+                'played' => 0,
+                'wins' => 0,
+                'draws' => 0,
+                'losses' => 0,
+                'points' => 0,
+                'latest_result_id' => null,
+                'archived_name' => null,
+            ];
 
-                $teamStats[$homeTeamId]['points'] += $result->home_score;
-                $teamStats[$awayTeamId]['points'] += $result->away_score;
+            $teamStats[$homeTeamId]['played']++;
+            $teamStats[$awayTeamId]['played']++;
 
-                if ($result->home_score > $result->away_score) {
-                    $teamStats[$homeTeamId]['wins']++;
-                    $teamStats[$awayTeamId]['losses']++;
-                } elseif ($result->home_score < $result->away_score) {
-                    $teamStats[$homeTeamId]['losses']++;
-                    $teamStats[$awayTeamId]['wins']++;
-                } else {
-                    $teamStats[$homeTeamId]['draws']++;
-                    $teamStats[$awayTeamId]['draws']++;
-                }
+            $teamStats[$homeTeamId]['points'] += $result->home_score;
+            $teamStats[$awayTeamId]['points'] += $result->away_score;
 
-                if ($teamStats[$homeTeamId]['latest_result_id'] === null || $result->id > $teamStats[$homeTeamId]['latest_result_id']) {
-                    $teamStats[$homeTeamId]['latest_result_id'] = $result->id;
-                    $teamStats[$homeTeamId]['archived_name'] = $result->home_team_name;
-                }
-
-                if ($teamStats[$awayTeamId]['latest_result_id'] === null || $result->id > $teamStats[$awayTeamId]['latest_result_id']) {
-                    $teamStats[$awayTeamId]['latest_result_id'] = $result->id;
-                    $teamStats[$awayTeamId]['archived_name'] = $result->away_team_name;
-                }
+            if ($result->home_score > $result->away_score) {
+                $teamStats[$homeTeamId]['wins']++;
+                $teamStats[$awayTeamId]['losses']++;
+            } elseif ($result->home_score < $result->away_score) {
+                $teamStats[$homeTeamId]['losses']++;
+                $teamStats[$awayTeamId]['wins']++;
+            } else {
+                $teamStats[$homeTeamId]['draws']++;
+                $teamStats[$awayTeamId]['draws']++;
             }
 
-            $teams = ($this->relationLoaded('teams')
-                ? $this->teams
-                : $this->teams()
-                    ->withPivot(['sort', 'section_id', 'team_id', 'deducted', 'withdrawn_at'])
-                    ->withTrashed()
-                    ->get())
-                ->map(function ($team) use ($teamExpulsions, $teamStats) {
-                    $expelled = $teamExpulsions->has($team->id);
-                    $stats = $teamStats[$team->id] ?? [
-                        'played' => 0,
-                        'wins' => 0,
-                        'draws' => 0,
-                        'losses' => 0,
-                        'points' => 0,
-                        'archived_name' => null,
-                    ];
+            if ($teamStats[$homeTeamId]['latest_result_id'] === null || $result->id > $teamStats[$homeTeamId]['latest_result_id']) {
+                $teamStats[$homeTeamId]['latest_result_id'] = $result->id;
+                $teamStats[$homeTeamId]['archived_name'] = $result->home_team_name;
+            }
 
-                    $archivedName = $stats['archived_name'];
+            if ($teamStats[$awayTeamId]['latest_result_id'] === null || $result->id > $teamStats[$awayTeamId]['latest_result_id']) {
+                $teamStats[$awayTeamId]['latest_result_id'] = $result->id;
+                $teamStats[$awayTeamId]['archived_name'] = $result->away_team_name;
+            }
+        }
 
-                    if ($expelled) {
-                        $played = $wins = $draws = $losses = $points = 0;
-                    } else {
-                        $played = $stats['played'];
-                        $wins = $stats['wins'];
-                        $draws = $stats['draws'];
-                        $losses = $stats['losses'];
-                        $points = $stats['points'] - (int) ($team->pivot->deducted ?? 0);
-                    }
+        $teams = ($this->relationLoaded('teams')
+            ? $this->teams
+            : $this->teams()
+                ->withPivot(['sort', 'section_id', 'team_id', 'deducted', 'withdrawn_at'])
+                ->withTrashed()
+                ->get())
+            ->map(function ($team) use ($teamExpulsions, $teamStats) {
+                $expelled = $teamExpulsions->has($team->id);
+                $stats = $teamStats[$team->id] ?? [
+                    'played' => 0,
+                    'wins' => 0,
+                    'draws' => 0,
+                    'losses' => 0,
+                    'points' => 0,
+                    'archived_name' => null,
+                ];
 
-                    return (object) [
-                        'id' => $team->id,
-                        'name' => $team->name,
-                        'archived_name' => $archivedName,
-                        'shortname' => $team->shortname,
-                        'trashed' => method_exists($team, 'trashed') ? $team->trashed() : false,
-                        'played' => $played,
-                        'wins' => $wins,
-                        'draws' => $draws,
-                        'losses' => $losses,
-                        'points' => $points,
-                        'expelled' => $expelled,
-                        'pivot' => (object) [
-                            'withdrawn_at' => $team->pivot->withdrawn_at,
-                            'deducted' => $team->pivot->deducted,
-                        ],
-                        'sort_score' => $expelled ? -1 : $points * 10000 + $wins * 1000 + $draws * 100 + $played,
-                    ];
-                })
-                ->sortByDesc('sort_score')
-                ->values()
-                ->map(function ($team) {
-                    unset($team->sort_score);
+                $archivedName = $stats['archived_name'];
 
-                    return $team;
-                });
+                if ($expelled) {
+                    $played = $wins = $draws = $losses = $points = 0;
+                } else {
+                    $played = $stats['played'];
+                    $wins = $stats['wins'];
+                    $draws = $stats['draws'];
+                    $losses = $stats['losses'];
+                    $points = $stats['points'] - (int) ($team->pivot->deducted ?? 0);
+                }
 
-            return $teams;
-        });
+                return (object) [
+                    'id' => $team->id,
+                    'name' => $team->name,
+                    'archived_name' => $archivedName,
+                    'shortname' => $team->shortname,
+                    'trashed' => method_exists($team, 'trashed') ? $team->trashed() : false,
+                    'played' => $played,
+                    'wins' => $wins,
+                    'draws' => $draws,
+                    'losses' => $losses,
+                    'points' => $points,
+                    'expelled' => $expelled,
+                    'pivot' => (object) [
+                        'withdrawn_at' => $team->pivot->withdrawn_at,
+                        'deducted' => $team->pivot->deducted,
+                    ],
+                    'sort_score' => $expelled ? -1 : $points * 10000 + $wins * 1000 + $draws * 100 + $played,
+                ];
+            })
+            ->sortByDesc('sort_score')
+            ->values()
+            ->map(function ($team) {
+                unset($team->sort_score);
+
+                return $team;
+            });
+
+        return $teams;
     }
 
     public function forgetStandingsCache(): void

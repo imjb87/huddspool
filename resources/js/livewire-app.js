@@ -4,8 +4,10 @@ import { bootDeferredGoogleAnalytics } from './google-analytics';
 import { headerActionIcon, mobileMenuIcon } from './mobile-menu-icon';
 import { notificationsDrawer, registerHeaderNotificationsStore } from './notifications';
 import './sponsor-carousel';
+import { sectionStandingsUpdates } from './section-standings-updates';
 
 window.Alpine = Alpine;
+window.sectionStandingsUpdates = sectionStandingsUpdates;
 window.mobileMenuIcon = mobileMenuIcon;
 window.headerActionIcon = headerActionIcon;
 window.notificationsDrawer = notificationsDrawer;

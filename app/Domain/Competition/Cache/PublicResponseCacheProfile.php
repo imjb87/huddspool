@@ -24,7 +24,6 @@ final class PublicResponseCacheProfile extends CacheAllSuccessfulGetRequests
         'venue.show',
         'knockout.index',
         'knockout.show',
-        'ruleset.section.show',
         'page.show',
     ];
 
