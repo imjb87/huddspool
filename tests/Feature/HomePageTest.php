@@ -287,7 +287,8 @@ class HomePageTest extends TestCase
         $response->assertSee('ui-live-score-section-name line-clamp-2 text-left', false);
         $response->assertSeeText('Break Masters');
         $response->assertSeeText('Cue Kings');
-        $response->assertSeeText('International Rules · Premier Division');
+        $response->assertSee('data-slot="item-description">Premier Division</p>', false);
+        $response->assertDontSeeText('International Rules · Premier Division');
         $response->assertDontSeeText($data['fixture']->fixture_date->format('j M Y'));
         $response->assertSee('href="'.route('result.show', $result).'"', false);
         $response->assertDontSeeText('No live scores to show right now.');
@@ -347,7 +348,8 @@ class HomePageTest extends TestCase
             ], false)
             ->assertSee('data-home-confirmed-results-list', false)
             ->assertDontSeeText('Filter latest confirmed results')
-            ->assertSeeText('International Rules · Premier Division')
+            ->assertSee('data-slot="item-description">Premier Division</p>', false)
+            ->assertDontSee('data-slot="item-description">International Rules · Premier Division</p>', false)
             ->assertDontSee('data-home-confirmed-result="'.$draft->id.'"', false)
             ->assertSee('data-home-live-score-key="'.$draft->id.'"', false)
             ->assertSee('data-home-upcoming-fixture="'.$upcoming->id.'"', false)
