@@ -1,5 +1,6 @@
 import './bootstrap';
 import './home-hero-orbits';
+import { homeRoundFilter } from './home-round-filter';
 import Alpine from 'alpinejs';
 import { bootDeferredGoogleAnalytics } from './google-analytics';
 import { headerActionIcon, mobileMenuIcon } from './mobile-menu-icon';
@@ -7,6 +8,7 @@ import { notificationsDrawer, registerHeaderNotificationsStore } from './notific
 import './sponsor-carousel';
 
 window.Alpine = Alpine;
+window.homeRoundFilter = homeRoundFilter;
 window.mobileMenuIcon = mobileMenuIcon;
 window.headerActionIcon = headerActionIcon;
 window.notificationsDrawer = notificationsDrawer;

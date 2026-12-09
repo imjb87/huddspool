@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Fixtures\Queries\GetHomeFixtureRounds;
 use App\Domain\Results\ResultFrameState;
 use App\Models\News;
 use App\Models\Result;
@@ -13,7 +14,7 @@ use Illuminate\View\View;
 
 class HomeController extends Controller
 {
-    public function __invoke(): View
+    public function __invoke(GetHomeFixtureRounds $rounds): View
     {
         $news = $this->news();
 
@@ -21,6 +22,7 @@ class HomeController extends Controller
             'title' => 'Home',
             'liveScores' => $this->liveScores(),
             'news' => $news,
+            ...$rounds->get(),
         ]);
     }
 

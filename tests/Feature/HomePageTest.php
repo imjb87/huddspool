@@ -154,7 +154,11 @@ class HomePageTest extends TestCase
         $response->assertDontSeeText('Privacy');
         $response->assertDontSee('tracking-[0.28em] text-green-100', false);
         $response->assertDontSee('min-h-[calc(100dvh-72px)]', false);
-        $response->assertDontSeeText('Upcoming fixtures');
+        $response->assertSeeText('Latest confirmed results');
+        $response->assertSeeText('Upcoming fixtures');
+        $response->assertSeeText('No confirmed results yet.');
+        $response->assertSeeText('No upcoming fixtures scheduled.');
+        $response->assertSeeInOrder(['id="live-scores"', 'id="latest-confirmed-results"', 'id="upcoming-fixtures"'], false);
         $response->assertDontSeeText('My Team');
         $response->assertDontSeeText('Pending actions');
     }
@@ -287,6 +291,66 @@ class HomePageTest extends TestCase
         $response->assertDontSeeText($data['fixture']->fixture_date->format('j M Y'));
         $response->assertSee('href="'.route('result.show', $result).'"', false);
         $response->assertDontSeeText('No live scores to show right now.');
+    }
+
+    public function test_home_page_shows_only_the_latest_confirmed_and_next_upcoming_fixture_dates(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 9)->startOfDay());
+
+        $data = $this->createLiveScoreFixtureData();
+        $fixture = $data['fixture'];
+        $fixture->update(['fixture_date' => now()->subDay(), 'week' => 2]);
+
+        $makeFixture = function (int $offset, int $week) use ($fixture): Fixture {
+            return Fixture::factory()->create([
+                'season_id' => $fixture->season_id,
+                'section_id' => $fixture->section_id,
+                'ruleset_id' => $fixture->ruleset_id,
+                'home_team_id' => $fixture->home_team_id,
+                'away_team_id' => $fixture->away_team_id,
+                'fixture_date' => now()->addDays($offset),
+                'week' => $week,
+            ]);
+        };
+
+        $makeResult = function (Fixture $fixture, bool $confirmed = true): Result {
+            return Result::factory()->create([
+                'fixture_id' => $fixture->id,
+                'home_team_id' => $fixture->home_team_id,
+                'away_team_id' => $fixture->away_team_id,
+                'home_team_name' => $fixture->homeTeam->name,
+                'away_team_name' => $fixture->awayTeam->name,
+                'home_score' => 6,
+                'away_score' => 4,
+                'section_id' => $fixture->section_id,
+                'ruleset_id' => $fixture->ruleset_id,
+                'is_confirmed' => $confirmed,
+            ]);
+        };
+
+        $latest = $makeResult($fixture);
+        $older = $makeResult($makeFixture(-8, 1));
+        $draft = $makeResult($makeFixture(0, 3), false);
+        $upcoming = $makeFixture(6, 4);
+        $later = $makeFixture(13, 5);
+
+        $response = $this->get(route('home'));
+
+        $response->assertOk()
+            ->assertSee('data-home-confirmed-result="'.$latest->id.'"', false)
+            ->assertDontSee('data-home-confirmed-result="'.$older->id.'"', false)
+            ->assertDontSee('data-home-confirmed-result="'.$draft->id.'"', false)
+            ->assertSee('data-home-live-score-key="'.$draft->id.'"', false)
+            ->assertSee('data-home-upcoming-fixture="'.$upcoming->id.'"', false)
+            ->assertDontSee('data-home-upcoming-fixture="'.$later->id.'"', false)
+            ->assertSee('href="'.route('result.show', $latest).'"', false)
+            ->assertSee('href="'.route('fixture.show', $upcoming).'"', false)
+            ->assertSeeText('Tuesday 8 December 2026')
+            ->assertSeeText('Tuesday 15 December 2026')
+            ->assertSee('value="ruleset-'.$data['ruleset']->id.'"', false)
+            ->assertSee('value="section-'.$data['section']->id.'"', false);
+
+        $this->travelBack();
     }
 
     public function test_empty_drafts_are_hidden_from_homepage_live_scores_for_everyone(): void
