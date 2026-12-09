@@ -1447,6 +1447,14 @@
     @apply flex min-w-0 flex-1 flex-col gap-1;
   }
 
+  [data-home-live-score-row] .ui-live-score-item-content {
+    @apply gap-3;
+  }
+
+  [data-home-confirmed-result] .ui-fixture-item-content {
+    @apply gap-3.5;
+  }
+
   .ui-live-score-team-names,
   .ui-fixture-team-names {
     @apply flex min-w-0 flex-1 flex-col gap-1;
