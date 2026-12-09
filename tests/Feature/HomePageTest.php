@@ -287,13 +287,13 @@ class HomePageTest extends TestCase
         $response->assertSee('ui-live-score-section-name line-clamp-2 text-left', false);
         $response->assertSeeText('Break Masters');
         $response->assertSeeText('Cue Kings');
-        $response->assertSeeText('Premier Division');
+        $response->assertSeeText('International Rules · Premier Division');
         $response->assertDontSeeText($data['fixture']->fixture_date->format('j M Y'));
         $response->assertSee('href="'.route('result.show', $result).'"', false);
         $response->assertDontSeeText('No live scores to show right now.');
     }
 
-    public function test_home_page_shows_only_the_latest_confirmed_and_next_upcoming_fixture_dates(): void
+    public function test_home_page_orders_confirmed_results_by_submission_date_and_shows_next_upcoming_fixture_date(): void
     {
         $this->travelTo(now()->setDate(2026, 12, 9)->startOfDay());
 
@@ -329,7 +329,9 @@ class HomePageTest extends TestCase
         };
 
         $latest = $makeResult($fixture);
+        $latest->update(['submitted_at' => now()->subHours(2)]);
         $older = $makeResult($makeFixture(-8, 1));
+        $older->update(['submitted_at' => now()->subHour()]);
         $draft = $makeResult($makeFixture(0, 3), false);
         $upcoming = $makeFixture(6, 4);
         $later = $makeFixture(13, 5);
@@ -338,14 +340,20 @@ class HomePageTest extends TestCase
 
         $response->assertOk()
             ->assertSee('data-home-confirmed-result="'.$latest->id.'"', false)
-            ->assertDontSee('data-home-confirmed-result="'.$older->id.'"', false)
+            ->assertSee('data-home-confirmed-result="'.$older->id.'"', false)
+            ->assertSeeInOrder([
+                'data-home-confirmed-result="'.$older->id.'"',
+                'data-home-confirmed-result="'.$latest->id.'"',
+            ], false)
+            ->assertSee('data-home-confirmed-results-list', false)
+            ->assertDontSeeText('Filter latest confirmed results')
+            ->assertSeeText('International Rules · Premier Division')
             ->assertDontSee('data-home-confirmed-result="'.$draft->id.'"', false)
             ->assertSee('data-home-live-score-key="'.$draft->id.'"', false)
             ->assertSee('data-home-upcoming-fixture="'.$upcoming->id.'"', false)
             ->assertDontSee('data-home-upcoming-fixture="'.$later->id.'"', false)
             ->assertSee('href="'.route('result.show', $latest).'"', false)
             ->assertSee('href="'.route('fixture.show', $upcoming).'"', false)
-            ->assertSeeText('Tuesday 8 December 2026')
             ->assertSeeText('Tuesday 15 December 2026')
             ->assertSee('value="ruleset-'.$data['ruleset']->id.'"', false)
             ->assertSee('value="section-'.$data['section']->id.'"', false);

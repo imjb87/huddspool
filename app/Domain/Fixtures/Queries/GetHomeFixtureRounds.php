@@ -3,6 +3,7 @@
 namespace App\Domain\Fixtures\Queries;
 
 use App\Models\Fixture;
+use App\Models\Result;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -13,21 +14,15 @@ final class GetHomeFixtureRounds
     {
         $today = now()->startOfDay();
 
-        $latestResults = $this->round(
-            $this->fixtures()
-                ->where('fixture_date', '<', $today->copy()->addDay())
-                ->whereHas('result', fn (Builder $query) => $query->confirmed()),
-            latest: true,
-        );
+        $latestResults = $this->latestResults();
 
         $upcomingFixtures = $this->round(
             $this->fixtures()
                 ->where('fixture_date', '>=', $today)
                 ->whereDoesntHave('result'),
-            latest: false,
         );
 
-        $roundSections = $latestResults->concat($upcomingFixtures)
+        $roundSections = $upcomingFixtures
             ->pluck('section')
             ->unique('id')
             ->sortBy([['ruleset.name', 'asc'], ['name', 'asc']])
@@ -36,20 +31,37 @@ final class GetHomeFixtureRounds
         return compact('latestResults', 'upcomingFixtures', 'roundSections');
     }
 
+    private function latestResults(): Collection
+    {
+        return Result::query()
+            ->confirmed()
+            ->whereHas('fixture', fn (Builder $query) => $this->constrainFixtures($query))
+            ->with(['fixture.section.ruleset', 'fixture.homeTeam:id,name,shortname', 'fixture.awayTeam:id,name,shortname'])
+            ->orderByRaw('submitted_at IS NULL')
+            ->orderByDesc('submitted_at')
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get()
+            ->map(fn (Result $result): Fixture => $result->fixture->setRelation('result', $result));
+    }
+
     private function fixtures(): Builder
     {
-        return Fixture::query()
+        return $this->constrainFixtures(Fixture::query());
+    }
+
+    private function constrainFixtures(Builder $query): Builder
+    {
+        return $query
             ->inOpenSeason()
             ->whereHas('section.ruleset')
             ->whereHas('homeTeam', fn (Builder $query) => $query->notBye())
             ->whereHas('awayTeam', fn (Builder $query) => $query->notBye());
     }
 
-    private function round(Builder $query, bool $latest): Collection
+    private function round(Builder $query): Collection
     {
-        $date = $latest
-            ? (clone $query)->max('fixture_date')
-            : (clone $query)->min('fixture_date');
+        $date = (clone $query)->min('fixture_date');
 
         if ($date === null) {
             return collect();

@@ -7,6 +7,9 @@
 
 <a href="{{ $url }}" class="ui-fixture-item" @if ($confirmed) data-home-confirmed-result="{{ $result->id }}" @else data-home-upcoming-fixture="{{ $fixture->id }}" @endif data-slot="item" data-variant="muted" data-size="default">
     <div class="ui-fixture-item-content" data-slot="item-content">
+        @if ($confirmed)
+            <p class="ui-live-score-section-name line-clamp-2 text-left" data-slot="item-description">{{ $fixture->section->ruleset->name }} · {{ $fixture->section->name }}</p>
+        @endif
         <div class="ui-fixture-team-matchup">
             <div class="ui-fixture-team-names">
                 <p class="ui-fixture-team-name sm:hidden">{{ $fixture->homeTeam->shortname ?: $homeName }}</p>

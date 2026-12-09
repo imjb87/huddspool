@@ -1,7 +1,7 @@
 @php
     $heading = $confirmed ? 'Latest confirmed results' : 'Upcoming fixtures';
     $sectionId = $confirmed ? 'latest-confirmed-results' : 'upcoming-fixtures';
-    $groups = $fixtures->groupBy('section_id');
+    $groups = $confirmed ? collect() : $fixtures->groupBy('section_id');
     $availableFilters = $fixtures->flatMap(fn ($fixture) => [
         'ruleset-'.$fixture->section->ruleset_id,
         'section-'.$fixture->section_id,
@@ -37,6 +37,12 @@
                             :title="$confirmed ? 'No confirmed results yet.' : 'No upcoming fixtures scheduled.'"
                             :description="$confirmed ? 'Confirmed results will appear here once matches have been submitted.' : 'Check back when the next league fixtures are published.'"
                         />
+                    @elseif ($confirmed)
+                        <div class="ui-fixtures-item-group max-h-80 overflow-y-auto overscroll-contain" tabindex="0" aria-label="{{ $heading }}" data-home-confirmed-results-list>
+                            @foreach ($fixtures as $fixture)
+                                @include('home.partials.fixture-round-row', ['fixture' => $fixture, 'confirmed' => true])
+                            @endforeach
+                        </div>
                     @else
                         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
                             <p class="m-0 text-sm font-medium text-neutral-700 dark:text-neutral-200">{{ $fixtures->first()->fixture_date->format('l j F Y') }}</p>
