@@ -6,6 +6,7 @@ use App\Domain\Results\Actions\PersistResult;
 use App\Domain\Results\Notifications\LeagueResultSubmissionMailer;
 use App\Events\LeagueResultDraftUpdated;
 use App\Events\LeagueResultSubmitted;
+use App\Events\SectionStandingsChanged;
 use App\Exceptions\StaleResultDraftException;
 use App\Livewire\ResultForm;
 use App\Mail\LeagueResultSubmittedMail;
@@ -247,7 +248,7 @@ class ResultSubmissionTest extends TestCase
     public function test_locking_result_requires_all_frames_and_confirms_result(): void
     {
         Carbon::setTestNow('2026-03-13 19:00:00');
-        Event::fake([LeagueResultSubmitted::class]);
+        Event::fake([LeagueResultSubmitted::class, SectionStandingsChanged::class]);
         Mail::fake();
         Notification::fake();
 
@@ -397,6 +398,9 @@ class ResultSubmissionTest extends TestCase
                 && $event->payload['result_id'] === $result->id
                 && $event->payload['updated_by_id'] === $teamAdmin->id
                 && $event->payload['is_confirmed'] === true;
+        });
+        Event::assertDispatched(SectionStandingsChanged::class, function (SectionStandingsChanged $event) use ($section): bool {
+            return $event->sectionId === $section->id;
         });
 
         $component->assertRedirect(route('result.show', $result));

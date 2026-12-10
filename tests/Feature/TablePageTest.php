@@ -82,7 +82,7 @@ class TablePageTest extends TestCase
         );
     }
 
-    public function test_table_page_does_not_issue_per_section_result_queries_when_building_standings(): void
+    public function test_table_page_uses_a_targeted_query_for_live_standings(): void
     {
         $season = Season::factory()->create(['is_open' => true]);
         $ruleset = Ruleset::factory()->create();
@@ -132,12 +132,14 @@ class TablePageTest extends TestCase
         ]))
             ->assertOk();
 
-        $fallbackQueries = collect(DB::getQueryLog())
+        $liveQueries = collect(DB::getQueryLog())
             ->pluck('query')
             ->filter(fn (string $query): bool => str_contains($query, 'from `results` inner join `fixtures`'))
             ->filter(fn (string $query): bool => str_contains($query, 'where `fixtures`.`section_id` = ?'))
             ->filter(fn (string $query): bool => str_contains($query, '`is_confirmed` = ?'));
 
-        $this->assertCount(0, $fallbackQueries);
+        $this->assertCount(1, $liveQueries);
+        $this->assertStringContainsString('`results`.`home_score` > ?', $liveQueries->first());
+        $this->assertStringContainsString('`results`.`away_score` > ?', $liveQueries->first());
     }
 }

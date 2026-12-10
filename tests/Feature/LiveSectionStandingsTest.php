@@ -67,12 +67,11 @@ class LiveSectionStandingsTest extends TestCase
             ->assertSee('aria-checked="true"', false)
             ->assertSee('data-section-position-movement="up"', false)
             ->assertSee('data-section-position-movement="down"', false)
-            ->assertSee('Includes matches in progress')
             ->call('toggleLiveScores')
             ->assertSet('includeLiveScores', false)
             ->assertSee('aria-checked="false"', false)
             ->assertDontSee('data-section-position-movement=', false)
-            ->assertSee('Confirmed results only');
+            ->assertSee('Live scores');
 
         $draft->update(['home_score' => 1]);
 

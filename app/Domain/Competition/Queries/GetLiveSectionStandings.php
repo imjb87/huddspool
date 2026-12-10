@@ -2,16 +2,16 @@
 
 namespace App\Domain\Competition\Queries;
 
-use App\Models\Result;
 use App\Models\Section;
-use App\Models\Team;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 final class GetLiveSectionStandings
 {
     /**
      * Use one result snapshot for both tables, so confirming a match cannot count it twice.
      *
-     * @return array{official: \Illuminate\Support\Collection, live: \Illuminate\Support\Collection, hasLiveScores: bool}
+     * @return array{official: Collection, live: Collection, hasLiveScores: bool}
      */
     public function get(Section $section): array
     {
@@ -20,23 +20,44 @@ final class GetLiveSectionStandings
             'teams' => fn ($query) => $query->withTrashed(),
         ]);
 
-        $results = $section->results()->get();
-        $confirmed = $results->filter(fn (Result $result): bool => $result->is_confirmed);
-        $official = $section->calculateStandings($confirmed);
+        $official = $section->standings();
+        $inProgress = collect();
 
-        $teamIds = $section->teams->reject(fn (Team $team): bool => $team->isBye())->pluck('id')->flip();
+        if ($section->season?->is_open) {
+            $teamIds = $section->teams
+                ->reject(fn ($team): bool => $team->isBye())
+                ->modelKeys();
 
-        $inProgress = $section->season?->is_open
-            ? $results->filter(fn (Result $result): bool => ! $result->is_confirmed
-                && ($result->home_score > 0 || $result->away_score > 0)
-                && $teamIds->has($result->home_team_id)
-                && $teamIds->has($result->away_team_id))
-            : collect();
+            if ($teamIds !== []) {
+                $inProgress = $section->results()
+                    ->where('is_confirmed', false)
+                    ->where(function (Builder $query): void {
+                        $query
+                            ->where('results.home_score', '>', 0)
+                            ->orWhere('results.away_score', '>', 0);
+                    })
+                    ->whereIn('results.home_team_id', $teamIds)
+                    ->whereIn('results.away_team_id', $teamIds)
+                    ->get();
+            }
+        }
+
+        if ($inProgress->isEmpty()) {
+            return [
+                'official' => $official,
+                'live' => $official,
+                'hasLiveScores' => false,
+            ];
+        }
+
+        $confirmed = $section->relationLoaded('results')
+            ? $section->results->where('is_confirmed', true)->values()
+            : $section->results()->confirmed()->get();
 
         return [
             'official' => $official,
-            'live' => $inProgress->isEmpty() ? $official : $section->calculateStandings($confirmed->concat($inProgress)),
-            'hasLiveScores' => $inProgress->isNotEmpty(),
+            'live' => $section->calculateStandings($confirmed->concat($inProgress)),
+            'hasLiveScores' => true,
         ];
     }
 }

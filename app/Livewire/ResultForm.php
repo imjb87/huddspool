@@ -90,9 +90,7 @@ class ResultForm extends Component
         $this->refreshActionState();
 
         if ($this->isLocked || ! $this->canEdit) {
-            $this->broadcastStandingsChanged();
-
-        $this->redirectRoute('result.show', $this->result);
+            $this->redirectRoute('result.show', $this->result);
 
             return;
         }
@@ -126,6 +124,7 @@ class ResultForm extends Component
             clientId: $this->clientId,
         )));
 
+        $this->broadcastStandingsChanged();
         $this->redirectRoute('result.show', $this->result);
     }
 

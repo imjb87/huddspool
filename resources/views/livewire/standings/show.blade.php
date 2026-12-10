@@ -42,14 +42,11 @@
                         @endphp
 
                         @if ($liveScoresAvailable ?? false)
-                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3">
-                                <p class="m-0 text-xs text-muted-foreground" aria-live="polite">
-                                    {{ $liveScoresEnabled ? 'Includes matches in progress' : 'Confirmed results only' }}
-                                </p>
+                            <div class="flex flex-wrap items-center justify-end gap-2 border-b border-border px-5 py-3">
                                 <button type="button" role="switch" aria-label="Live scores"
                                     aria-checked="{{ $liveScoresEnabled ? 'true' : 'false' }}"
                                     wire:click="toggleLiveScores" wire:loading.attr="disabled" wire:target="toggleLiveScores"
-                                    class="inline-flex items-center gap-2 text-sm font-medium text-card-foreground"
+                                    class="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground transition-colors hover:text-card-foreground"
                                     data-section-live-toggle>
                                     <span>Live scores</span>
                                     <span aria-hidden="true" @class([
@@ -116,18 +113,18 @@
 
                                     <div class="ui-standings-item-content" data-slot="item-content">
                                         <div class="flex min-w-0 items-center gap-2 sm:flex-1 sm:gap-3">
-                                            <div class="relative w-5 shrink-0 text-center text-sm font-semibold tabular-nums text-muted-foreground sm:w-7">
+                                            <div class="w-5 shrink-0 text-center text-sm font-semibold tabular-nums text-muted-foreground sm:w-7">
                                                 @if (($row->movement ?? 0) !== 0)
                                                     <span @class([
-                                                        'absolute right-full top-1/2 -translate-y-1/2',
+                                                        'absolute left-0 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center sm:left-1',
                                                         'text-green-700 dark:text-green-400' => $row->movement > 0,
                                                         'text-red-700 dark:text-red-400' => $row->movement < 0,
                                                     ]) data-section-position-movement="{{ $row->movement > 0 ? 'up' : 'down' }}">
-                                                        <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3" aria-hidden="true">
                                                             @if ($row->movement > 0)
-                                                                <path d="M12 19V5m-6 6 6-6 6 6" />
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18" />
                                                             @else
-                                                                <path d="M12 5v14m-6-6 6 6 6-6" />
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 13.5 12 21m0 0-7.5-7.5M12 21V3" />
                                                             @endif
                                                         </svg>
                                                         <span class="sr-only">{{ $row->movement > 0 ? 'Up' : 'Down' }} {{ abs($row->movement) }} places</span>

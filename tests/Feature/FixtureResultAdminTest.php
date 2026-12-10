@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Events\SectionStandingsChanged;
 use App\Filament\Resources\FixtureResource\Pages\EditFixture;
 use App\Models\Fixture;
 use App\Models\Frame;
@@ -11,6 +12,7 @@ use App\Models\User;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Repeater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
 use RuntimeException;
 use Tests\TestCase;
@@ -22,6 +24,7 @@ class FixtureResultAdminTest extends TestCase
     public function test_admin_can_save_and_reopen_a_scorecard_with_awarded_frames(): void
     {
         Repeater::fake();
+        Event::fake([SectionStandingsChanged::class]);
 
         $section = Section::factory()->create();
         $fixture = Fixture::factory()->for($section)->for($section->season)->create();
@@ -41,6 +44,10 @@ class FixtureResultAdminTest extends TestCase
                 ],
             ])
             ->assertHasNoActionErrors();
+
+        Event::assertDispatched(SectionStandingsChanged::class, function (SectionStandingsChanged $event) use ($section): bool {
+            return $event->sectionId === $section->id;
+        });
 
         $result = $fixture->result()->firstOrFail();
         $frames = $result->frames()->orderBy('id')->get();
