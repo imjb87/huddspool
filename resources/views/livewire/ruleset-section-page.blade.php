@@ -71,6 +71,9 @@
                     'standings' => $this->standings,
                     'standingRows' => $standingRows,
                     'summaryCopy' => $standingsSummaryCopy,
+                    'liveScoresAvailable' => $this->liveScoresAvailable,
+                    'liveScoresEnabled' => $this->liveScoresEnabled,
+                    'enableLiveStandings' => true,
                 ])
             @elseif ($activeTab === 'fixtures-results')
                 @include('livewire.section-fixtures', [

@@ -35,7 +35,6 @@ class ResponseCacheRouteTest extends TestCase
             'venue.show' => ['venue.show'],
             'knockout.index' => ['knockout.index'],
             'knockout.show' => ['knockout.show'],
-            'ruleset.section.show' => ['ruleset.section.show'],
             'page.show' => ['page.show'],
         ];
     }
@@ -56,7 +55,7 @@ class ResponseCacheRouteTest extends TestCase
 
     public function test_authenticated_and_submission_routes_are_not_response_cached(): void
     {
-        foreach (['home', 'account.show', 'account.team', 'result.create', 'support.tickets'] as $routeName) {
+        foreach (['home', 'ruleset.section.show', 'account.show', 'account.team', 'result.create', 'support.tickets'] as $routeName) {
             $route = Route::getRoutes()->getByName($routeName);
 
             $this->assertNotNull($route);

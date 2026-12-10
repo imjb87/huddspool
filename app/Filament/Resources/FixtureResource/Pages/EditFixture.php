@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\FixtureResource\Pages;
 
+use App\Events\SectionStandingsChanged;
 use App\Filament\Resources\FixtureResource;
 use App\Models\Fixture;
 use App\Models\User;
@@ -155,6 +156,8 @@ class EditFixture extends EditRecord
 
                         return $updated;
                     });
+
+                    rescue(fn () => event(new SectionStandingsChanged((int) $this->record->section_id)));
 
                     $this->record->unsetRelation('result');
 

@@ -48,7 +48,6 @@ Route::middleware(CacheResponse::for(60 * 60 * 24 * 7))->group(function (): void
     Route::prefix('rulesets')->group(function (): void {
         Route::get('/{ruleset}', [RulesetController::class, 'show'])->name('ruleset.show');
         Route::get('/{ruleset}/rules', [RulesetController::class, 'rules'])->name('ruleset.rules');
-        Route::get('/{ruleset}/{section}', [RulesetController::class, 'section'])->name('ruleset.section.show');
     });
     Route::prefix('fixtures')->group(function (): void {
         Route::get('/{fixture}', [FixtureController::class, 'show'])->name('fixture.show');
@@ -71,6 +70,7 @@ Route::middleware(CacheResponse::for(60 * 60 * 24 * 7))->group(function (): void
     Route::get('/venues/{venue}', [VenueController::class, 'show'])->name('venue.show');
     Route::get('/pages/{page}', [PageController::class, 'show'])->name('page.show');
 });
+Route::get('/rulesets/{ruleset}/{section}', [RulesetController::class, 'section'])->name('ruleset.section.show');
 Route::get('/results/create/{fixture}', [ResultController::class, 'create'])->name('result.create');
 Route::post('/players/{player}/avatar', [PlayerController::class, 'updateAvatar'])
     ->middleware('auth')

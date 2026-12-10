@@ -10,6 +10,7 @@ use App\Domain\Results\ResultFormFrameRowBuilder;
 use App\Domain\Results\ResultFrameState;
 use App\Events\LeagueResultDraftUpdated;
 use App\Events\LeagueResultSubmitted;
+use App\Events\SectionStandingsChanged;
 use App\Exceptions\StaleResultDraftException;
 use App\Livewire\Forms\FixtureResultForm;
 use App\Models\Fixture;
@@ -123,6 +124,7 @@ class ResultForm extends Component
             clientId: $this->clientId,
         )));
 
+        $this->broadcastStandingsChanged();
         $this->redirectRoute('result.show', $this->result);
     }
 
@@ -366,6 +368,13 @@ class ResultForm extends Component
             result: $result,
             clientId: $this->clientId,
         )));
+
+        $this->broadcastStandingsChanged();
+    }
+
+    private function broadcastStandingsChanged(): void
+    {
+        rescue(fn () => event(new SectionStandingsChanged((int) $this->fixture->section_id)));
     }
 
     private function handleStaleDraftException(StaleResultDraftException $exception, string $message): void

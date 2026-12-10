@@ -1,4 +1,9 @@
-<section data-section-table-view class="ui-section">
+<section data-section-table-view class="ui-section"
+    @if ($enableLiveStandings ?? false)
+        x-data="sectionStandingsUpdates({{ (int) $section->id }})"
+        wire:poll.30s.visible
+    @endif
+>
     <div class="mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-6">
         <div class="ui-shell-grid">
             <div>
@@ -35,6 +40,28 @@
                         @php
                             $standingCount = $standingRows->count();
                         @endphp
+
+                        @if ($liveScoresAvailable ?? false)
+                            <div class="flex flex-wrap items-center justify-end gap-2 border-b border-border px-5 py-3">
+                                <button type="button" role="switch" aria-label="Live scores"
+                                    aria-checked="{{ $liveScoresEnabled ? 'true' : 'false' }}"
+                                    wire:click="toggleLiveScores" wire:loading.attr="disabled" wire:target="toggleLiveScores"
+                                    class="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground transition-colors hover:text-card-foreground"
+                                    data-section-live-toggle>
+                                    <span>Live scores</span>
+                                    <span aria-hidden="true" @class([
+                                        'inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors',
+                                        'bg-emerald-600 dark:bg-emerald-500' => $liveScoresEnabled,
+                                        'bg-neutral-300 dark:bg-neutral-700' => ! $liveScoresEnabled,
+                                    ])>
+                                        <span @class([
+                                            'size-4 rounded-full bg-white shadow-sm transition-transform',
+                                            'translate-x-4' => $liveScoresEnabled,
+                                        ])></span>
+                                    </span>
+                                </button>
+                            </div>
+                        @endif
 
                         <div class="ui-standings-item-group tracking-[-0.02em]" data-slot="item-group">
                             <div class="ui-standings-item ui-standings-item-header" data-section-table-band data-slot="item" data-variant="muted" data-size="default">
@@ -87,6 +114,22 @@
                                     <div class="ui-standings-item-content" data-slot="item-content">
                                         <div class="flex min-w-0 items-center gap-2 sm:flex-1 sm:gap-3">
                                             <div class="w-5 shrink-0 text-center text-sm font-semibold tabular-nums text-muted-foreground sm:w-7">
+                                                @if (($row->movement ?? 0) !== 0)
+                                                    <span @class([
+                                                        'absolute left-0 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center sm:left-1',
+                                                        'text-green-700 dark:text-green-400' => $row->movement > 0,
+                                                        'text-red-700 dark:text-red-400' => $row->movement < 0,
+                                                    ]) data-section-position-movement="{{ $row->movement > 0 ? 'up' : 'down' }}">
+                                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-3" aria-hidden="true">
+                                                            @if ($row->movement > 0)
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18" />
+                                                            @else
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 13.5 12 21m0 0-7.5-7.5M12 21V3" />
+                                                            @endif
+                                                        </svg>
+                                                        <span class="sr-only">{{ $row->movement > 0 ? 'Up' : 'Down' }} {{ abs($row->movement) }} places</span>
+                                                    </span>
+                                                @endif
                                                 {{ $row->position }}
                                             </div>
                                             <div class="min-w-0">
